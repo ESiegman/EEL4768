@@ -70,30 +70,31 @@ module rf #
     // Your implementation goes under here
     // ------------------------------------
     
-reg  [31:0] regs [0:31];
+wire [31:0] regs [0:31];
+assign regs[0] = 32'd0;
 
 genvar i;
 generate
     for (i = 1; i < 32; i = i + 1) begin : g_regs
+    reg [31:0] value;
+    assign regs[i] = value;
     always @(posedge i_clk)
     begin
     //reset is checked first, so it wins over a write in the same cycle
         if (i_rst)
         //resets all registers to 0.
-        regs[i] <= 32'd0;
+        value <= 32'd0;
         //there is no write enable: the register is written when the write
         //address selects it (address 0 selects nothing, so it means "no write")
         else if (i_rd_waddr == i)
         //when neither of the conditions are met, the register holds the value
-        regs[i] <= i_rd_wdata;
+        value <= i_rd_wdata;
     end
 end
 endgenerate
 
-//rsX_stored is a 32 bit value. If the address on the read address is 0, then its 0
-//otherwise, it is the whatever data is stored inside the array at the address
-wire [31:0] rs1_stored = (i_rs1_raddr == 5'd0) ? 32'd0 : regs[i_rs1_raddr];
-wire [31:0] rs2_stored = (i_rs2_raddr == 5'd0) ? 32'd0 : regs[i_rs2_raddr];
+wire [31:0] rs1_stored = regs[i_rs1_raddr];
+wire [31:0] rs2_stored = regs[i_rs2_raddr];
 
 generate
 if (BYPASS_EN != 0)

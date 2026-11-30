@@ -1,4 +1,4 @@
-.PHONY: help test ci schematics fv synth clean
+.PHONY: help test ci schematics fv synth-dir synth-preflight synth clean
 
 SYNTH_DESIGN := build/synth_design
 SYNTH_RTL := $(filter-out %_tb.v riscv_fv.v,$(wildcard *.v)) $(wildcard cache/*.v)
@@ -10,6 +10,8 @@ help:
 	@echo "                 render gate-level SVGs with netlistsvg (build/schematics/)"
 	@echo "make fv          formal check: fv/riscv/run.sh on riscv_fv.v, cdb_arb.v, rat.v"
 	@echo "                 (needs the OSS CAD Suite on PATH, phase_7.pdf 6.3)"
+	@echo "make synth-dir   export the hart RTL to $(SYNTH_DESIGN)/"
+	@echo "make synth-preflight  check storage, traces and synthesizability locally"
 	@echo "make synth       copy the hart RTL to $(SYNTH_DESIGN)/ and run the course"
 	@echo "                 synthesis flow on it (needs Docker, phase_8.pdf 6); writes"
 	@echo "                 synth/output/synthesis_report.log, the phase 8 submission"
@@ -35,10 +37,15 @@ schematics:
 
 # The flow reads every .v file under the folder it is given, so it gets a
 # copy of the hart RTL only, without testbenches, tools/ or riscv_fv.v.
-synth:
+synth-dir:
 	@rm -rf $(SYNTH_DESIGN) && mkdir -p $(SYNTH_DESIGN)/cache
 	@cp $(filter-out cache/%,$(SYNTH_RTL)) $(SYNTH_DESIGN)/
 	@cp $(filter cache/%,$(SYNTH_RTL)) $(SYNTH_DESIGN)/cache/
+
+synth-preflight: synth-dir
+	@python3 -B tools/synth/preflight.py
+
+synth: synth-dir
 	@./synth/scripts/synth_report.sh $(SYNTH_DESIGN)
 
 fv:
