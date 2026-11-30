@@ -51,7 +51,9 @@ the storage for the new ports; include them in a testbench as
   Docker needs at least 4 GB of memory (phase_8.pdf 6.1).
 
 A missing rule checker or `sby` shows as SKIP, not FAIL. CI installs all
-three, so its run is the full check. CI does not run the synthesis flow.
+three, so its run is the full check. CI's `synthesis` job also runs
+`make synth` and attaches the report as the `synthesis-output` artifact; it is
+non-blocking until the cache storage is on `hart`'s ports.
 
 For the extended arithmetic tests, run `make test` first, then
 `vvp -n build/alu_sim +no_dump +m_vectors=1000000`. With a RISC-V-specialized

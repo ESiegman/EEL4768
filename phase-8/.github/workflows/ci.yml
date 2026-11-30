@@ -232,3 +232,63 @@ jobs:
       - name: Fail the job if tests or schematics failed
         if: steps.check.outputs.status != '0' || steps.schematics.outputs.status != '0'
         run: exit 1
+
+  # The graded phase 8 run (phase_8.pdf 6): make synth, the course flow in
+  # Docker, 10 to 15 minutes. Non-blocking while the cache storage still
+  # lives inside cache, because the flow's first check fails until it moves
+  # onto hart's ports. Remove continue-on-error once this job passes.
+  synthesis:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run the synthesis flow
+        env:
+          # Private-repo runners have 2 cores; one gate-level sim per core.
+          PHASE9_JOBS: 2
+        run: |
+          set -o pipefail
+          mkdir -p build
+          make synth 2>&1 | tee build/synth.log
+
+      - name: Build job summary
+        if: always()
+        run: |
+          report=synth/output/synthesis_report.log
+          {
+            if [ -f "${report}" ]; then
+              echo "# 🟢 Phase 8 synthesis — report written"
+              echo
+              echo '```'
+              sed '/-----BEGIN SEALED RECORD-----/,$d' "${report}"
+              echo '```'
+              echo
+              echo "The sealed \`synthesis_report.log\` is in the \`synthesis-output\` artifact."
+            else
+              echo "# 🔴 Phase 8 synthesis — no report written"
+              echo
+              echo '```'
+              if grep -q '^FAILED:' build/synth.log 2>/dev/null; then
+                sed -n '/^FAILED:/,$p' build/synth.log
+              else
+                tail -n 30 build/synth.log 2>/dev/null || echo "make synth did not start"
+              fi
+              echo '```'
+              echo
+              echo "Full output: the **Run the synthesis flow** step's log, or \`build/synth.log\` in the \`synthesis-output\` artifact."
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload synthesis output
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: synthesis-output
+          path: |
+            synth/output/synthesis_report.log
+            synth/output/work/tb/*.vh
+            build/synth.log
+          if-no-files-found: ignore
+          retention-days: 14
