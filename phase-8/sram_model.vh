@@ -8,20 +8,14 @@ module sram_model #(parameter ENTRIES=1, WIDTH=1,
     input wire clk, rst, we,
     input wire [ADDR_W-1:0] waddr,
     input wire [WIDTH-1:0] wdata,
-    output wire [ENTRIES*WIDTH-1:0] contents
+    output reg [ENTRIES*WIDTH-1:0] contents
 );
-    reg [WIDTH-1:0] mem [0:ENTRIES-1];
     reg we_q;
     reg [ADDR_W-1:0] addr_q;
     reg [WIDTH-1:0] data_q;
-    integer i;
-    genvar k;
-    generate
-        for (k=0; k<ENTRIES; k=k+1) begin : entry
-            assign contents[k*WIDTH +: WIDTH] = mem[k];
-        end
-    endgenerate
-    initial for (i=0; i<ENTRIES; i=i+1) mem[i] = 0;
+    // Keep the flat bus as the backing store so a single entry write does
+    // not require the simulator to reconstruct the entire bus from wires.
+    initial contents = 0;
 
     always @(negedge clk) begin
         #1;
@@ -32,11 +26,11 @@ module sram_model #(parameter ENTRIES=1, WIDTH=1,
 
     always @(posedge clk) begin
         if (rst)
-            for (i=0; i<ENTRIES; i=i+1) mem[i] <= 0;
+            contents <= 0;
         else if (we_q) begin
             if ((^addr_q === 1'bx) || addr_q >= ENTRIES)
                 $fatal(1, "%m: invalid write address %h for %0d entries", addr_q, ENTRIES);
-            mem[addr_q] <= data_q;
+            contents[addr_q*WIDTH +: WIDTH] <= data_q;
         end
     end
 endmodule

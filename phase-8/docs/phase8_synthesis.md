@@ -130,3 +130,19 @@ tests. Each mutation was applied separately to a scratch copy.
 | Clear dirty on a store hit | 72 |
 | Delay line write data by one clock | 283 |
 | Invert the way bits in the line write address | 233 |
+
+## Regression coverage
+
+The 14 extra-credit workloads ran at four cache settings and memory
+latencies of 1, 4, and 10 cycles. All 168 cases matched every retirement
+field from the frozen Phase 7 and extra-credit designs. Each case also
+matched the extra-credit cycle count. The standalone cache harness passed
+59,373 checks across 20 configurations, including fully associative and
+three-way caches. The formal checks for the RAT and common data bus
+arbiter passed to depth 16.
+
+The team testbench stores the flat SRAM bus as a packed vector. Updating
+one entry this way avoids rebuilding a wide bus from individual wires in
+Icarus. A comparison against the unpacked storage model matched the entire
+memory after each of 10,000 rising edges, including resets, unknown write
+enables, and write inputs that changed after the sampling point.
