@@ -1,4 +1,5 @@
 `timescale 1ns/1ps
+`include "sram_model.vh"
 // Regression for moving fcsr out of the phase-6 FPU: fflags and frm are
 // architectural state, written in program order at commit, so CSR reads and
 // dynamic rounding see only older committed FP instructions. The program has
@@ -16,7 +17,9 @@ module hart_fp_commit_tb;
     wire [4:0] xrd, frd, flags;
     integer n, count=0, passed=0, failed=0;
     reg [4:0] expected_flags;
+    `CACHE_STORAGE(1, 1, 16, 0)
     hart #(.BLOCK_SIZE(16),.CACHE_SIZE(1),.NUM_WAYS(1)) dut (
+        `CACHE_STORAGE_PORTS,
         .i_clk(clk),.i_rst(rst),
         .o_imem_raddr(imem_addr),.i_imem_rdata(imem_data),
         .i_mem_ready(1'b1),.i_mem_valid(1'b0),.i_mem_rd_data(128'd0),

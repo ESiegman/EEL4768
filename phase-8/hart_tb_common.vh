@@ -73,6 +73,7 @@
 `define HART_TB_COMMON_VH
 
 `include "mem_model.vh"
+`include "sram_model.vh"
 
 module hart_harness #(
     // Printed in front of every message from this instance.
@@ -182,6 +183,9 @@ module hart_harness #(
     wire [31:0] retire_frd_wdata;
     wire [ 4:0] retire_fflags;
 
+`ifndef LEGACY_CACHE_STORAGE
+    `CACHE_STORAGE(CACHE_SIZE, NUM_WAYS, BLOCK_SIZE, EVICT_POLICY)
+`endif
     hart #(
         .RESET_ADDR  (IMEM_BASE),
         .EVICT_POLICY(EVICT_POLICY),
@@ -192,6 +196,9 @@ module hart_harness #(
         // The skeleton declares it, so a staff testbench may set it.
         .WRITE_ALLOCATE(0)
     ) dut (
+`ifndef LEGACY_CACHE_STORAGE
+        `CACHE_STORAGE_PORTS,
+`endif
         .i_clk              (clk),
         .i_rst              (rst),
         .o_imem_raddr       (imem_raddr),

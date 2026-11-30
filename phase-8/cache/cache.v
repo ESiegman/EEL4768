@@ -1,9 +1,6 @@
 `default_nettype none
 
-// A set associative cache. `hart` instantiates two of them, one as the
-// instruction cache and one as the data cache, and passes the same five
-// parameters to both. The replacement, write, and prefetch rules are in
-// `documentation/phase_5.pdf`.
+// Set-associative data cache used by the hart's load-store unit.
 module cache #(
     // Replacement policy: 0 = LRU, 1 = PLRU.
     parameter EVICT_POLICY = 0,
@@ -18,8 +15,33 @@ module cache #(
     parameter PREFETCH_EN  = 0,
     // The hart adds a buffer of committed store words alongside its L1.
     parameter FORWARD_STORES = 0,
-    parameter LOAD_LOOKAHEAD = 0
+    parameter LOAD_LOOKAHEAD = 0,
+    // External storage geometry, derived from the cache configuration.
+    parameter SRAM_SETS = CACHE_SIZE * 1024 / (BLOCK_SIZE * NUM_WAYS),
+    parameter SRAM_WAY_BITS = $clog2(NUM_WAYS),
+    parameter SRAM_WAY_SLOTS = 1 << SRAM_WAY_BITS,
+    parameter SRAM_LINES = SRAM_SETS * SRAM_WAY_SLOTS,
+    parameter SRAM_LINE_W = BLOCK_SIZE * 8 + 2 + 32 - $clog2(BLOCK_SIZE) - $clog2(SRAM_SETS),
+    parameter SRAM_REPL_W = NUM_WAYS == 1 ? 1 : EVICT_POLICY == 1 ?
+                            SRAM_WAY_SLOTS - 1 : NUM_WAYS * SRAM_WAY_BITS,
+    parameter SRAM_SET_AW = SRAM_SETS > 1 ? $clog2(SRAM_SETS) : 1,
+    parameter SRAM_LINE_AW = SRAM_LINES > 1 ? $clog2(SRAM_LINES) : 1
 ) (
+    // All entries are visible for combinational reads. One entry per bank
+    // can be written on the rising edge.
+    input  wire [SRAM_LINES*SRAM_LINE_W-1:0] i_sram_line,
+    output wire                     o_sram_line_we,
+    output wire [SRAM_LINE_AW-1:0]  o_sram_line_waddr,
+    output wire [SRAM_LINE_W-1:0]   o_sram_line_wdata,
+    input  wire [SRAM_SETS*SRAM_REPL_W-1:0] i_sram_repl,
+    output wire                     o_sram_repl_we,
+    output wire [SRAM_SET_AW-1:0]   o_sram_repl_waddr,
+    output wire [SRAM_REPL_W-1:0]   o_sram_repl_wdata,
+    input  wire [64*57-1:0]         i_sram_store,
+    output wire                     o_sram_store_we,
+    output wire [5:0]               o_sram_store_waddr,
+    output wire [56:0]              o_sram_store_wdata,
+
     // Global clock.
     input  wire                    i_clk,
     // Synchronous active-high reset.
@@ -62,7 +84,7 @@ module cache #(
 );
 
     localparam OFFSET_BITS = $clog2(BLOCK_SIZE);
-    localparam NUM_SETS = (CACHE_SIZE * 1024) / (BLOCK_SIZE * NUM_WAYS);
+    localparam NUM_SETS = SRAM_SETS;
     localparam SET_BITS = $clog2((NUM_SETS > 1) ? NUM_SETS : 2);
     localparam WAY_BITS = $clog2((NUM_WAYS > 1) ? NUM_WAYS : 2);
     localparam [31:0] BLOCK_BYTES = BLOCK_SIZE;
@@ -294,29 +316,27 @@ module cache #(
       // XOR folding spreads power-of-two strides over the 64 slots.
       // Given this index and address[31:8], address[7:2] is unique.
       wire [5:0] index = i_addr[7:2] ^ i_addr[13:8];
-      reg [63:0] valid;
-      reg [23:0] tags [0:63];
-      reg [31:0] words [0:63];
-      assign stored_word_hit = valid[index] & (tags[index] == i_addr[31:8]);
-      assign stored_word = words[index];
+      wire [56:0] entries [0:63]; // valid, address[31:8], word
+      genvar slot_id;
+      for (slot_id = 0; slot_id < 64; slot_id = slot_id + 1) begin : slot_view
+        assign entries[slot_id] = i_sram_store[57*slot_id +: 57];
+      end
+      wire [56:0] entry = entries[index];
       wire [5:0] hint_index = i_hint_addr[7:2] ^ i_hint_addr[13:8];
-      assign hint_forwardable = valid[hint_index] & (tags[hint_index] == i_hint_addr[31:8]);
+      wire [56:0] hint_entry = entries[hint_index];
+      assign stored_word_hit = entry[56] & (entry[55:32] == i_addr[31:8]);
+      assign stored_word = entry[31:0];
+      assign hint_forwardable = hint_entry[56] & (hint_entry[55:32] == i_hint_addr[31:8]);
       wire [31:0] byte_enable = {{8{i_mask[3]}}, {8{i_mask[2]}},
                                  {8{i_mask[1]}}, {8{i_mask[0]}}};
-      always @(posedge i_clk) begin
-        if (i_rst) begin
-          valid <= 64'd0;
-        end else if (store_hit || store_miss) begin
-          if (&i_mask) begin
-            valid[index] <= 1'b1;
-            tags[index] <= i_addr[31:8];
-            words[index] <= i_wdata;
-          end else if (stored_word_hit) begin
-            words[index] <= (stored_word & ~byte_enable) | (i_wdata & byte_enable);
-          end
-        end
-      end
+      wire [31:0] merged = (stored_word & ~byte_enable) | (i_wdata & byte_enable);
+      assign o_sram_store_we = (store_hit | store_miss) & ((&i_mask) | stored_word_hit);
+      assign o_sram_store_waddr = index;
+      assign o_sram_store_wdata = {1'b1, i_addr[31:8], merged};
     end else begin : g_l1_only
+      assign o_sram_store_we = 1'b0;
+      assign o_sram_store_waddr = 6'd0;
+      assign o_sram_store_wdata = 57'd0;
       assign stored_word_hit = 1'b0;
       assign stored_word = 32'd0;
       assign hint_forwardable = 1'b0;
@@ -330,15 +350,22 @@ module cache #(
     for (w = 0; w < NUM_WAYS; w = w + 1) begin : way
       localparam [WAY_W-1:0] ID = w;
  
-      reg  [NUM_SETS-1:0]  valid; // flat so it can be reset in one go
-      reg                  dirty [0:NUM_SETS-1]; // only meaningful when valid
-      reg  [TAG_BITS-1:0]  tags  [0:NUM_SETS-1];
-      reg  [LINE_BITS-1:0] data  [0:NUM_SETS-1];
- 
+      wire [NUM_SETS-1:0] valid, dirty;
+      wire [TAG_BITS-1:0] tags [0:NUM_SETS-1];
+      wire [LINE_BITS-1:0] data [0:NUM_SETS-1];
+      genvar s;
+      for (s = 0; s < NUM_SETS; s = s + 1) begin : line_view
+        localparam LINE = (s << SRAM_WAY_BITS) + w;
+        assign {valid[s], dirty[s], tags[s], data[s]} = i_sram_line[LINE*SRAM_LINE_W +: SRAM_LINE_W];
+      end
+
       // CPU lookup port.
       assign hit_vec[w] = valid[cpu_set] & (tags[cpu_set] == cpu_tag);
       assign hit_way_c[w+1]  = hit_way_c[w]  | (hit_vec[w] ? ID : {WAY_W{1'b0}});
-      assign hit_line_c[w+1] = hit_line_c[w] | (hit_vec[w] ? data[cpu_set] : {LINE_BITS{1'b0}});
+      // Fills return the word from memory and may write back the victim.
+      // All other cycles read the CPU set, so both paths share one line mux.
+      wire [LINE_BITS-1:0] selected_line = data[acc_set];
+      assign hit_line_c[w+1] = hit_line_c[w] | (hit_vec[w] ? selected_line : {LINE_BITS{1'b0}});
       assign prefetch_cached_vec[w] = valid[prefetch_lookup_set] &
                                       (tags[prefetch_lookup_set] == prefetch_lookup_tag);
       assign fill_cached_vec[w] = valid[fill_set] & (tags[fill_set] == fill_tag);
@@ -347,25 +374,9 @@ module cache #(
       wire is_victim = (victim == ID);
       assign acc_valid[w]     = valid[acc_set];
       assign vic_tag_c[w+1]   = vic_tag_c[w]   | (is_victim ? tags[acc_set] : {TAG_BITS{1'b0}});
-      assign vic_line_c[w+1]  = vic_line_c[w]  | (is_victim ? data[acc_set] : {LINE_BITS{1'b0}});
+      assign vic_line_c[w+1]  = vic_line_c[w]  | (is_victim ? selected_line : {LINE_BITS{1'b0}});
       assign vic_dirty_c[w+1] = vic_dirty_c[w] | (is_victim & valid[acc_set] & dirty[acc_set]);
  
-      always @(posedge i_clk) begin
-        if (i_rst) begin
-          valid <= {NUM_SETS{1'b0}};
-        end else if (fill && is_victim) begin
-          // Install the arriving line clean (a dirty victim is written back
-          // on the memory port this same cycle).
-          valid[acc_set] <= 1'b1;
-          dirty[acc_set] <= 1'b0;
-          tags[acc_set]  <= fill_tag;
-          data[acc_set]  <= i_mem_rd_data;
-        end else if (store_hit && hit_vec[w]) begin
-          // Write-back: update the cache only and mark the line dirty.
-          dirty[cpu_set] <= 1'b1;
-          data[cpu_set]  <= store_line;
-        end
-      end
     end
   endgenerate
 
@@ -411,59 +422,44 @@ module cache #(
   wire [WAY_W-1:0] touch_way = fill ? victim : hit_way;
   wire [WAY_W-1:0] policy_way; // LRU or PLRU choice, ignoring valid
  
+  // Fill and store_hit are mutually exclusive (cpu_go requires ~fill).
+  // A store hit retains its tag and merges bytes into the previous line.
+  assign o_sram_line_we = fill | store_hit;
+  generate
+    if (NUM_WAYS == 1) assign o_sram_line_waddr = acc_set;
+    else if (NUM_SETS == 1) assign o_sram_line_waddr = touch_way;
+    else assign o_sram_line_waddr = {acc_set, touch_way};
+  endgenerate
+  assign o_sram_line_wdata = {1'b1, store_hit, fill ? fill_tag : cpu_tag,
+                              fill ? i_mem_rd_data : store_line};
+
+  wire [SRAM_REPL_W-1:0] repl [0:NUM_SETS-1];
+  genvar set_id;
+  generate
+    for (set_id = 0; set_id < NUM_SETS; set_id = set_id + 1) begin : repl_view
+      assign repl[set_id] = i_sram_repl[set_id*SRAM_REPL_W +: SRAM_REPL_W];
+    end
+  endgenerate
+  assign o_sram_repl_we = (NUM_WAYS > 1) & touch_en;
+  assign o_sram_repl_waddr = acc_set;
   generate
     if (NUM_WAYS == 1) begin : g_dm
-      // Direct mapped: there is only one place a line can go.
       assign policy_way = 1'b0;
+      assign o_sram_repl_wdata = 1'b0;
     end else if (EVICT_POLICY == 1) begin : g_plru
-        
-      // PLRU: plru.v holds the tree for one set, so there is one instance
-      // per set. Only the accessed set's tree is touched each cycle, and the
-      // victim comes from that set's tree. i_valid is tied to all ones
-      // because cache.v already picks the lowest invalid way first.
-      wire [WAY_W-1:0] plru_victim [0:NUM_SETS-1];
-      genvar s;
-      for (s = 0; s < NUM_SETS; s = s + 1) begin : g_set
-        localparam [IDX_W-1:0] SET = s;
-        plru #(
-            .NUM_WAYS(NUM_WAYS)
-        ) u_plru (
-            .i_clk       (i_clk),
-            .i_rst       (i_rst),
-            .i_valid     ({NUM_WAYS{1'b1}}),
-            .i_touch     (touch_en & (acc_set == SET)),
-            .i_touch_way (touch_way),
-            .o_victim_way(plru_victim[s])
-        );
-      end
-      assign policy_way = plru_victim[acc_set];
+      plru_tree #(.NUM_WAYS(NUM_WAYS)) tree (
+          .i_valid({NUM_WAYS{1'b1}}), .i_touch_way(touch_way),
+          .i_tree(repl[acc_set]), .o_tree(o_sram_repl_wdata), .o_victim_way(policy_way)
+      );
     end else begin : g_lru
-
-
-
-        
-      //LRU: each way in a set stores an age.
-        // 0 = most recently used
-        // NUM_WAYS-1 = least recently used (the victim once the set is full)
-        
-        //On a hit or fill to way t:
-        // * way t's age turns to 0
-        // * every other valid way younger than t ages by 1
-        // * every other way stays the same
-        //no entries move around, so each set requires
-        // NUM_WAYS * log2(NUM_WAYS) bits.
-
-        //ages aren't reset, and it isn't required to.
-        // *an invalid way's age is not used
-        // *a way becomes valid only through a fill, which sets the age to 0
-        // *filling the invalid way ages every valid way by 1
-        //the valid ways in a set always hold the ages 0 to (count - 1) each exactly once
+      // Age zero is MRU. A touch ages each younger valid way, and a fill
+      // into an invalid way ages every other valid way.
       localparam [AGE_W-1:0] OLDEST = NUM_WAYS - 1;
  
-      reg  [NUM_WAYS*AGE_W-1:0] ages_mem [0:NUM_SETS-1];
-      wire [NUM_WAYS*AGE_W-1:0] ages     = ages_mem[acc_set];
-      wire [NUM_WAYS*AGE_W-1:0] ages_next;
- 
+      wire [SRAM_REPL_W-1:0] ages = repl[acc_set];
+      wire [SRAM_REPL_W-1:0] ages_next;
+      assign o_sram_repl_wdata = ages_next;
+
       wire             touch_valid = acc_valid[touch_way];
       wire [AGE_W-1:0] t_age_c [0:NUM_WAYS];     // age of the touched way
       wire [WAY_W-1:0] lru_c   [0:NUM_WAYS];     // way whose age is OLDEST
@@ -486,12 +482,6 @@ module cache #(
  
       assign policy_way = lru_c[NUM_WAYS];
  
-      always @(posedge i_clk) begin
-        if (i_rst) begin
-        end else if (touch_en) begin
-          ages_mem[acc_set] <= ages_next;
-        end
-      end
     end
   endgenerate
  

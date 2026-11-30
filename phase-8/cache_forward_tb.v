@@ -1,5 +1,6 @@
 `timescale 1ns/1ps
 `include "mem_model.vh"
+`include "sram_model.vh"
 
 // Check the hart's optional store forwarding and confirmed-load lookahead
 // against both memory timing conventions supported by the course model.
@@ -17,8 +18,10 @@ module cache_forward_case #(parameter SAMPLE_AT_RESPONSE=0) (output reg done);
     integer passed=0, failed=0, reads, waited;
     always #5 clk = ~clk;
 
+    `CACHE_STORAGE(1, 2, 16, 0)
     cache #(.NUM_WAYS(2), .CACHE_SIZE(1), .BLOCK_SIZE(16), .PREFETCH_EN(1),
             .FORWARD_STORES(1), .LOAD_LOOKAHEAD(1)) dut (
+        `CACHE_STORAGE_PORTS,
         .i_clk(clk), .i_rst(rst), .i_hint_valid(hint), .i_hint_addr(hint_addr),
         .i_ren(ren), .i_wen(wen), .i_addr(addr), .i_mask(mask), .i_wdata(wdata),
         .o_ready(ready), .o_rdata(rdata), .o_mem_rd(rd), .o_mem_rd_addr(rd_addr),
@@ -29,6 +32,10 @@ module cache_forward_case #(parameter SAMPLE_AT_RESPONSE=0) (output reg done);
         .i_clk(clk), .i_rst(rst), .i_rd(rd), .i_rd_addr(rd_addr),
         .o_rd_valid(mem_valid), .o_rd_data(rd_data), .i_wr(wr),
         .i_wr_addr(wr_addr), .i_wr_data(wr_data), .i_wr_be(wr_be));
+
+    always @(posedge clk)
+        if (!rst && dut.fill && dut.store_hit)
+            $fatal(1, "fill and store hit attempted to write the same line port");
 
     task check;
         input condition;

@@ -2,6 +2,7 @@
 `default_nettype none
 
 `include "mem_model.vh"
+`include "sram_model.vh"
 
 // Unit testbench for cache.v on its own, against the main memory model in
 // mem_model.vh.
@@ -123,6 +124,7 @@ module cache_harness #(
     wire [BW-1:0]         mem_wr_data;
     wire [BLOCK_SIZE-1:0] mem_wr_be;
 
+    `CACHE_STORAGE(CACHE_SIZE, NUM_WAYS, BLOCK_SIZE, EVICT_POLICY)
     cache #(
         .EVICT_POLICY(EVICT_POLICY),
         .NUM_WAYS    (NUM_WAYS),
@@ -130,6 +132,7 @@ module cache_harness #(
         .BLOCK_SIZE  (BLOCK_SIZE),
         .PREFETCH_EN (PREFETCH_EN)
     ) dut (
+        `CACHE_STORAGE_PORTS,
         .i_clk        (clk),
         .i_rst        (rst),
         .i_ren        (c_ren),

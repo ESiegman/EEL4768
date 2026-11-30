@@ -27,8 +27,33 @@ module lsu #(
     parameter NUM_WAYS     = 1,
     parameter CACHE_SIZE   = 16,
     parameter BLOCK_SIZE   = 128,
-    parameter PREFETCH_EN  = 0
+    parameter PREFETCH_EN  = 0,
+    // External storage geometry, derived from the cache configuration.
+    parameter SRAM_SETS = CACHE_SIZE * 1024 / (BLOCK_SIZE * NUM_WAYS),
+    parameter SRAM_WAY_BITS = $clog2(NUM_WAYS),
+    parameter SRAM_WAY_SLOTS = 1 << SRAM_WAY_BITS,
+    parameter SRAM_LINES = SRAM_SETS * SRAM_WAY_SLOTS,
+    parameter SRAM_LINE_W = BLOCK_SIZE * 8 + 2 + 32 - $clog2(BLOCK_SIZE) - $clog2(SRAM_SETS),
+    parameter SRAM_REPL_W = NUM_WAYS == 1 ? 1 : EVICT_POLICY == 1 ?
+                            SRAM_WAY_SLOTS - 1 : NUM_WAYS * SRAM_WAY_BITS,
+    parameter SRAM_SET_AW = SRAM_SETS > 1 ? $clog2(SRAM_SETS) : 1,
+    parameter SRAM_LINE_AW = SRAM_LINES > 1 ? $clog2(SRAM_LINES) : 1
 ) (
+    // All entries are visible for combinational reads. One entry per bank
+    // can be written on the rising edge.
+    input  wire [SRAM_LINES*SRAM_LINE_W-1:0] i_sram_line,
+    output wire                     o_sram_line_we,
+    output wire [SRAM_LINE_AW-1:0]  o_sram_line_waddr,
+    output wire [SRAM_LINE_W-1:0]   o_sram_line_wdata,
+    input  wire [SRAM_SETS*SRAM_REPL_W-1:0] i_sram_repl,
+    output wire                     o_sram_repl_we,
+    output wire [SRAM_SET_AW-1:0]   o_sram_repl_waddr,
+    output wire [SRAM_REPL_W-1:0]   o_sram_repl_wdata,
+    input  wire [64*57-1:0]         i_sram_store,
+    output wire                     o_sram_store_we,
+    output wire [5:0]               o_sram_store_waddr,
+    output wire [56:0]              o_sram_store_wdata,
+
     input  wire                    i_clk,
     input  wire                    i_rst,
 
@@ -366,6 +391,18 @@ module lsu #(
         .FORWARD_STORES(1),
         .LOAD_LOOKAHEAD(1)
     ) dcache (
+        .i_sram_line(i_sram_line),
+        .o_sram_line_we(o_sram_line_we),
+        .o_sram_line_waddr(o_sram_line_waddr),
+        .o_sram_line_wdata(o_sram_line_wdata),
+        .i_sram_repl(i_sram_repl),
+        .o_sram_repl_we(o_sram_repl_we),
+        .o_sram_repl_waddr(o_sram_repl_waddr),
+        .o_sram_repl_wdata(o_sram_repl_wdata),
+        .i_sram_store(i_sram_store),
+        .o_sram_store_we(o_sram_store_we),
+        .o_sram_store_waddr(o_sram_store_waddr),
+        .o_sram_store_wdata(o_sram_store_wdata),
         .i_clk        (i_clk),
         .i_rst        (i_rst),
         .i_hint_valid (hint_valid),

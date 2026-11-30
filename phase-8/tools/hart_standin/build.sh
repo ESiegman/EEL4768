@@ -44,7 +44,7 @@ status=0
 for tb in "${TBS[@]}"; do
     sim="${OUT}/${tb}.sim"
     log="${OUT}/${tb}.log"
-    if ! iverilog -g2005 -I "${REPO}" -s "${tb}" -o "${sim}" "${REPO}/${tb}.v" \
+    if ! iverilog -g2005 -DLEGACY_CACHE_STORAGE -I "${REPO}" -s "${tb}" -o "${sim}" "${REPO}/${tb}.v" \
             "${SRC}"/*.v "${SRC}"/cache/*.v > "${log}" 2>&1; then
         echo "FAIL ${tb}: compile error, see ${log}"
         status=1

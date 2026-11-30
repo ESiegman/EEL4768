@@ -1,6 +1,7 @@
 `timescale 1ns / 1ps
 `default_nettype none
 `include "mem_model.vh"
+`include "sram_model.vh"
 
 // Unit test for lsu.v (docs/lsu_interface.md) with the real cache/cache.v
 // inside it and main_mem from mem_model.vh behind it.
@@ -111,6 +112,7 @@ module lsu_harness #(
     wire [BLOCK_SIZE*8-1:0] mem_rd_data, mem_wr_data;
     wire [BLOCK_SIZE-1:0]   mem_wr_be;
 
+    `CACHE_STORAGE(CACHE_SIZE, NUM_WAYS, BLOCK_SIZE, EVICT_POLICY)
     lsu #(
         .EVICT_POLICY(EVICT_POLICY),
         .NUM_WAYS    (NUM_WAYS),
@@ -118,6 +120,7 @@ module lsu_harness #(
         .BLOCK_SIZE  (BLOCK_SIZE),
         .PREFETCH_EN (PREFETCH_EN)
     ) dut (
+        `CACHE_STORAGE_PORTS,
         .i_clk             (clk),
         .i_rst             (rst),
         .i_alloc_valid     (alloc_valid),
