@@ -1,4 +1,4 @@
-.PHONY: help test ci schematics fv synth-dir synth-preflight synth clean
+.PHONY: help test ci schematics fv synth-dir synth-preflight synth submission bench bench-full speedup clean
 
 SYNTH_DESIGN := build/synth_design
 SYNTH_RTL := $(filter-out %_tb.v riscv_fv.v,$(wildcard *.v)) $(wildcard cache/*.v)
@@ -11,10 +11,14 @@ help:
 	@echo "make fv          formal check: fv/riscv/run.sh on riscv_fv.v, cdb_arb.v, rat.v"
 	@echo "                 (needs the OSS CAD Suite on PATH, phase_7.pdf 6.3)"
 	@echo "make synth-dir   export the hart RTL to $(SYNTH_DESIGN)/"
+	@echo "make bench       compare all retire fields and cycles with the extra-credit RTL"
+	@echo "make bench-full  repeat across four cache configurations and three latencies"
+	@echo "make speedup     report IPC gains on the three original graded workloads"
 	@echo "make synth-preflight  check storage, traces and synthesizability locally"
 	@echo "make synth       copy the hart RTL to $(SYNTH_DESIGN)/ and run the course"
 	@echo "                 synthesis flow on it (needs Docker, phase_8.pdf 6); writes"
 	@echo "                 synth/output/synthesis_report.log, the phase 8 submission"
+	@echo "make submission  package the latest course report for Webcourses in submission/"
 	@echo "make clean       remove results/ and build/"
 	@echo
 	@echo "Details:      ./run_test.sh <name> [submission_dir]"
@@ -47,6 +51,20 @@ synth-preflight: synth-dir
 
 synth: synth-dir
 	@./synth/scripts/synth_report.sh $(SYNTH_DESIGN)
+
+submission: synth/output/synthesis_report.log
+	@mkdir -p submission
+	@cp $< submission/synthesis_report.log
+	@cd submission && python3 -m zipfile -c phase8_submission.zip synthesis_report.log
+
+bench:
+	@python3 tools/bench/storage.py
+
+bench-full:
+	@python3 tools/bench/storage.py --full
+
+speedup:
+	@python3 tools/bench/storage.py --speedup
 
 fv:
 	@./fv/riscv/run.sh .

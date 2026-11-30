@@ -18,7 +18,6 @@ SUBMISSION_DIR="$(cd "${SUBMISSION_ARG}" && pwd)"
 echo "Submission under test: ${SUBMISSION_DIR}"
 
 BUILD_DIR="${SCRIPT_DIR}/build"
-rm -rf "${BUILD_DIR}"
 mkdir -p "${BUILD_DIR}" "${SCRIPT_DIR}/results"
 : > "${SUMMARY_FILE}"
 
