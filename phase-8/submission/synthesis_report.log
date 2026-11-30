@@ -1,0 +1,86 @@
+==============================================================================
+ Phase 9 synthesis report
+==============================================================================
+ Everything in this file is covered by the seal at the bottom. Any edit
+ invalidates it, and the grader then rejects the file.
+
+ Generated        2026-11-30 18:24:10 UTC
+ Flow             phase9-flow-2  (image ghcr.io/fdn1010/comparch-synth:2026.11)
+ Cell library     sky130_fd_sc_hd, typical corner (25 C, 1.80 V)
+ Clock            50 MHz (20 ns)
+ Cache setting    1 KB, 1-way (set by the flow)
+ Cache storage    line 8 x 1048, repl 8 x 1, store 64 x 57 bits, outside the design
+                  (the storage itself is not counted in area or power)
+
+ Area             638,537 um^2  (0.639 mm^2), 82,854 cells
+ Leakage power    0.210 uW
+
+ Program     Instructions    Cycles      IPC    Dynamic power
+ program_1          7,110     7,868   0.9037        21.487 mW
+ program_2          6,964     8,000   0.8705        20.889 mW
+ program_3          5,431     6,005   0.9044        21.338 mW
+ Overall           19,505    21,873   0.8917        21.238 mW
+
+ IPC = instructions / cycles. Overall IPC = total instructions / total cycles;
+ overall dynamic power = mean of the three programs.
+
+ Design fingerprint  652fb4e09180f383b908c3fde023034033373d63e374352265df94ade6857ea5
+ Source files (SHA-256):
+   212a0617159377350e259e9f3b5da26d646eeb13f8076395b28aa695fcf5ee11  alu.v
+   3755ae7f3c96911630b28cbf2a1244f82479325e7e7fcf7d18915f46a8d35c2e  cache/cache.v
+   2a3b12b1db1493dd1bbbe9f7f57e69ce6ec9ea7969af0fe51c4230d4bf87a154  cache/plru.v
+   238c259fc9015397df36102403798c4696266ad6b01cd56baec6c8e0e02c95cc  cache/plru_tree.v
+   5ba62764820dfa3315ff547275f6d144aa709728e176298f6589b3fe200798da  cdb_arb.v
+   baec216e42fa5e0d41b071d171f3bbb4780bb0da6cffd48287f5c6779894251c  decoder.v
+   0ea1a454a39b28af6314d83afe5f11941198a0847b708994e5db0675ec627818  fcsr.v
+   1b15eac79e2b6c462a9aec6f3c037abc38c71270f66d288b00b1b11bcc4ce960  fp_exec.v
+   967638ca6a4819621b664eb99bf0baac1cedaf29641ff52507c7aa15885c2119  fp_rs.v
+   9de8221a6ebf20a3615a3e1e8609f6623f4967b1dc48c5dd4497f0ee2c6e336f  fpu.v
+   73cb87fd5c4a2159b16c8dc3c1b3d06350d577b947cee1e88236c8f3e64c9e5d  fpu_cvt.v
+   5d1467822e0d61ea985b6ff811a302cc4982261346d7f952fc22f7e2ae5c0d4d  fpu_divsqrt.v
+   d245e555ab50d7bef0eea69537b78b6b5d0f8dc2dde6097ae5e62f576ea4251e  fpu_fma.v
+   79a77d42fd3efd929f02376946440845e3d45a489ecf7843b44a310a6e595c6c  fpu_round.v
+   59ee17850769ece8527a8d6353d7a83deff5620c437a26cef9a274e2855d5e33  hart.v
+   22e63bad7b2a2482fb9bbf5e19c481de7be613e34cd4864b1ddbbf45e4a30d52  imm.v
+   11f77ae3abb32d32df87cd416f46bc40145bdb7dfb941a9beaf0d690bb7637d7  lsu.v
+   5ac416c2bdf727f2e06c1c616c51c99d48b04599bb1c95973ee2e43af40103dc  rat.v
+   8cfc2dc20b5c7817e0a0ce69497a344c5b998192affd5b4c5d5867c5321350e1  reservation_station.v
+   f733366d7bdcd47b7a4737d4aa06d0c08d08d008f2f1874abba58f1d01fbad26  rf.v
+   ebe0e3532ce690d7942f631c1bba4f5dcac2dbcbfcfb4c252c032fd6ad0e6361  rs.v
+==============================================================================
+-----BEGIN SEALED RECORD-----
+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
+SEAL 9139e0196de8c9110b997da96aa171d8dafb659c9a2f7bcae4249949f5b3d293
+-----END SEALED RECORD-----

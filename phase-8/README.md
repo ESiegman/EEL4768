@@ -6,7 +6,8 @@ Phase 8 ([documentation/phase_8.pdf](documentation/phase_8.pdf)) synthesizes it
 with the course's Yosys/OpenROAD flow on the SkyWater 130 nm library. The
 design starts from the extra-credit repo
 ([EEL4768---Extra-Credit](https://github.com/ESiegman/EEL4768---Extra-Credit))
-at commit `1410d4f`: Phase 7 plus its IPC changes. There are two parts:
+at commit `1410d4f`. The RTL also matches the later README-only commit
+`0ae9575`. Phase 8 has two parts:
 
 1. Make the design synthesizable (phase_8.pdf 4.1).
 2. Move the cache's storage arrays out of `cache` onto `i_sram_<name>` /
@@ -15,28 +16,45 @@ at commit `1410d4f`: Phase 7 plus its IPC changes. There are two parts:
 Nothing else changes, so everything in
 [documentation/phase_7.pdf](documentation/phase_7.pdf) still applies, and the
 LSU interface is described in [docs/lsu_interface.md](docs/lsu_interface.md).
-The submission is `synthesis_report.log`, exactly as the script wrote it.
+The [Webcourses submission ZIP](submission/phase8_submission.zip) contains
+only the [sealed synthesis report](submission/synthesis_report.log). The
+[synthesis notes](docs/phase8_synthesis.md) explain the storage interface,
+cycle comparisons, and area and power measurements.
 
 `make test` runs every testbench, the `ece552` rule checker and the formal
 check, and writes a summary to `results/local.txt`. Logs go to `build/`.
 `make help` lists the other targets.
 
-## Synthesis
+## Reproduce
 
 `synth/` is the course's `phase_8/` folder: the script, the flow, the three
 benchmark programs and their traces, and the course README describing each
-step. Keep `synth/source/` unchanged: the report's seal covers it.
+step. Keep the supplied flow and programs unchanged.
 
-`make synth` copies the hart RTL (the non-testbench `.v` files at the root
-except `riscv_fv.v`, plus `cache/`) to `build/synth_design/` and runs
-`synth/scripts/synth_report.sh` on it, because the flow reads every `.v` file in
-the folder it is given. A run takes 10 to 15 minutes and writes
-`synth/output/synthesis_report.log`. With less than 4 GB of memory for Docker,
-run `PHASE9_JOBS=1 make synth`.
+```sh
+make synth-dir        # export just the design to build/synth_design/
+make synth-preflight  # course storage and RTL checks, then host Yosys structural checks
+make synth            # run the official course image and write synth/output/synthesis_report.log
+```
+
+Both check targets refresh the export. Preflight needs Python, Yosys and
+Icarus. The official run needs Docker and may take longer on slower hosts.
+Use `PHASE9_JOBS=1 make synth` to serialize the gate simulations when memory
+is limited. To package a fresh run for Webcourses, run `make submission`.
 
 Each run also writes `synth/output/work/tb/sram_decl.vh` and `sram_ports.vh`,
 the storage for the new ports; include them in a testbench as
 `synth/source/flow/flow_tb.v` does (pass `-I synth/output/work/tb` to iverilog).
+The team benches use `sram_model.vh` for the same timing at each cache size.
+
+The extended regression uses the workloads and frozen reference designs in
+the team's extra-credit checkout. With that repo at `0ae9575` in
+`../EEL4768---Extra-Credit`, run `make bench` for two cache/latency
+combinations or `make bench-full` for all twelve. Each case compares every
+retire field against both the Phase 7 and extra-credit designs and checks
+cycle counts against extra credit. `make speedup` prints the three graded
+workloads' IPC gains over Phase 7. For a different checkout location use
+`python3 tools/bench/storage.py --extra-credit /path/to/checkout --full`.
 
 ## Tools
 
@@ -51,9 +69,8 @@ the storage for the new ports; include them in a testbench as
   Docker needs at least 4 GB of memory (phase_8.pdf 6.1).
 
 A missing rule checker or `sby` shows as SKIP, not FAIL. CI installs all
-three, so its run is the full check. CI's `synthesis` job also runs
-`make synth` and attaches the report as the `synthesis-output` artifact; it is
-non-blocking until the cache storage is on `hart`'s ports.
+three, so its run is the full check. CI also runs the required `synthesis`
+job and attaches the sealed report as the `synthesis-output` artifact.
 
 For the extended arithmetic tests, run `make test` first, then
 `vvp -n build/alu_sim +no_dump +m_vectors=1000000`. With a RISC-V-specialized

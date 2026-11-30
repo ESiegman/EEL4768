@@ -234,12 +234,9 @@ jobs:
         run: exit 1
 
   # The graded phase 8 run (phase_8.pdf 6): make synth, the course flow in
-  # Docker, 10 to 15 minutes. Non-blocking while the cache storage still
-  # lives inside cache, because the flow's first check fails until it moves
-  # onto hart's ports. Remove continue-on-error once this job passes.
+  # Docker. A successful run produces the sealed submission report.
   synthesis:
     runs-on: ubuntu-latest
-    continue-on-error: true
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7

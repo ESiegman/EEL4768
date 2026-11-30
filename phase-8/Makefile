@@ -57,6 +57,9 @@ submission: synth/output/synthesis_report.log
 	@cp $< submission/synthesis_report.log
 	@cd submission && python3 -m zipfile -c phase8_submission.zip synthesis_report.log
 
+synth/output/synthesis_report.log: $(SYNTH_RTL) synth/scripts/synth_report.sh $(wildcard synth/source/flow/*.* synth/source/programs/*)
+	@$(MAKE) synth
+
 bench:
 	@python3 tools/bench/storage.py
 
