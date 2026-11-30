@@ -1,5 +1,5 @@
-# EEL4768---Phase-8
-[![CI](https://github.com/ESiegman/EEL4768---Phase-8/actions/workflows/ci.yml/badge.svg)](https://github.com/ESiegman/EEL4768---Phase-8/actions/workflows/ci.yml)
+# EEL4768---Extra-Credit
+[![CI](https://github.com/ESiegman/EEL4768---Extra-Credit/actions/workflows/ci.yml/badge.svg)](https://github.com/ESiegman/EEL4768---Extra-Credit/actions/workflows/ci.yml)
 
 An out-of-order (Tomasulo-style) RV32I hart with the M and F extensions.
 Phase 8 (extra credit, [documentation/extra_credit.pdf](documentation/extra_credit.pdf))
